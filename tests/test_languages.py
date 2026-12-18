@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from tree_sitter import Parser
 
+from codebleu import calc_codebleu
 from codebleu.dataflow_match import dfg_function, get_data_flow
 from codebleu.parser import DFG_fortran, index_to_code_token, remove_comments_and_docstrings, tree_to_token_index
 from codebleu.utils import get_tree_sitter_language
@@ -38,6 +39,24 @@ def test_language_dependencies(lang: str, code: str, name: str, relationship: st
     assert not parser.parse(code.encode("utf-8")).root_node.has_error
     dataflow = get_data_flow(code, [parser, dfg_function[lang]])
     assert any(item[0] == name and item[2] == relationship and sorted(item[3]) == parents for item in dataflow)
+
+
+@pytest.mark.parametrize(
+    ("lang", "reference", "candidate"),
+    [
+        ("python", "x = 1\ny = x", "变量 = 1\ny = 变量"),
+        ("javascript", "let x = 1; let y = x;", "let π = 1; let y = π;"),
+    ],
+)
+def test_dataflow_matches_after_unicode_rename(lang: str, reference: str, candidate: str) -> None:
+    assert calc_codebleu([reference], [candidate], lang)["dataflow_match_score"] == 1.0
+
+
+def test_token_columns_after_unicode_text() -> None:
+    code = 'label = "🐱"; value = 1'
+    root = Parser(get_tree_sitter_language("python")).parse(code.encode("utf-8")).root_node
+    tokens = [index_to_code_token(index, [code]) for index in tree_to_token_index(root)]
+    assert tokens == ["label", "=", '"🐱"', ";", "value", "=", "1"]
 
 
 def test_fortran_comments_preserve_strings_and_concatenation() -> None:

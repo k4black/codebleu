@@ -88,11 +88,12 @@ def corpus_dataflow_match(references, candidates, lang, tree_sitter_language=Non
 
 def get_data_flow(code, parser):
     try:
-        tree = parser[0].parse(bytes(code, "utf8"))
+        source = code.encode("utf-8")
+        tree = parser[0].parse(source)
         root_node = tree.root_node
         tokens_index = tree_to_token_index(root_node)
-        code = code.split("\n")
-        code_tokens = [index_to_code_token(x, code) for x in tokens_index]
+        lines = source.split(b"\n")
+        code_tokens = [index_to_code_token(x, lines) for x in tokens_index]
         index_to_code = {}
         for idx, (index, code) in enumerate(zip(tokens_index, code_tokens)):
             index_to_code[index] = (idx, code)
