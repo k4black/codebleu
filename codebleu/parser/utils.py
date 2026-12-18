@@ -109,14 +109,15 @@ def tree_to_variable_index(root_node, index_to_code):
 
 
 def index_to_code_token(index, code):
-    start_point = index[0]
-    end_point = index[1]
-    if start_point[0] == end_point[0]:
-        s = code[start_point[0]][start_point[1] : end_point[1]]
-    else:
-        s = ""
-        s += code[start_point[0]][start_point[1] :]
-        for i in range(start_point[0] + 1, end_point[0]):
-            s += code[i]
-        s += code[end_point[0]][: end_point[1]]
-    return s
+    # Tree-sitter columns count UTF-8 bytes. Callers may also pass lines of text.
+    (start_row, start_col), (end_row, end_col) = index
+    if start_row == end_row:
+        line = code[start_row]
+        if isinstance(line, str):
+            line = line.encode("utf-8")
+        return line[start_col:end_col].decode("utf-8")
+
+    lines = code[start_row : end_row + 1]
+    if isinstance(lines[0], str):
+        lines = [line.encode("utf-8") for line in lines]
+    return (lines[0][start_col:] + b"".join(lines[1:-1]) + lines[-1][:end_col]).decode("utf-8")
